@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Новогодний шар предсказаний</title>
+  <!-- Подключение VK Bridge через CDN -->
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <style>
+    :root {
+      /* Праздничная цветовая палитра (темная тема по умолчанию — атмосфера новогодней ночи) */
+      --bg-gradient: radial-gradient(circle at 50% 20%, #16422d 0%, #0a1f16 60%, #040d09 100%);
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --text-primary: #ffffff;
+      --card-text: #1c2822;
+      --accent-gold: #ffd700;
+      --accent-gold-dark: #d4af37;
+      --ball-main: #d91e2a;
+      --ball-dark: #7a0810;
+      --btn-bg: linear-gradient(135deg, #ffd700 0%, #f5a623 100%);
+      --btn-text: #2b1800;
+    }
+
+    /* Адаптация под светлую тему VK (более яркий изумрудный фон) */
+    body.theme-light {
+      --bg-gradient: radial-gradient(circle at 50% 20%, #1f6b47 0%, #11422b 70%, #0a291a 100%);
+      --card-bg: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-primary);
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      /* Учет безопасных зон экрана смартфона и шапки VK Mini Apps */
+      padding: calc(env(safe-area-inset-top, 16px) + 44px) 20px calc(env(safe-area-inset-bottom, 20px) + 16px);
+      position: relative;
+    }
+
+    /* Еловые ветки и гирлянда сверху */
+    .garland-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 54px;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 5;
+      background: linear-gradient(180deg, rgba(6, 26, 15, 0.9) 0%, rgba(6, 26, 15, 0) 100%);
+    }
+
+    .bulb {
+      width: 12px;
+      height: 18px;
+      border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+      margin-top: 8px;
+      position: relative;
+      animation: twinkle 2.2s infinite alternate ease-in-out;
+    }
+
+    .bulb::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 3px;
+      width: 6px;
+      height: 5px;
+      background: #333;
+      border-radius: 2px;
+    }
+
+    .bulb:nth-child(4n+1) { background: #ff3b30; box-shadow: 0 0 14px #ff3b30; animation-delay: 0s; }
+    .bulb:nth-child(4n+2) { background: #ffcc00; box-shadow: 0 0 14px #ffcc00; animation-delay: 0.5s; }
+    .bulb:nth-child(4n+3) { background: #34c759; box-shadow: 0 0 14px #34c759; animation-delay: 1s; }
+    .bulb:nth-child(4n+4) { background: #5ac8fa; box-shadow: 0 0 14px #5ac8fa; animation-delay: 1.5s; }
+
+    @keyframes twinkle {
+      0% { opacity: 0.45; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1.08); }
+    }
+
+    /* Падающий снег */
+    .snow-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      background: #ffffff;
+      border-radius: 50%;
+      opacity: 0.8;
+      animation: snowfall linear infinite;
+    }
+
+    @keyframes snowfall {
+      0% { transform: translateY(-10px) translateX(0); }
+      50% { transform: translateY(50vh) translateX(15px); }
+      100% { transform: translateY(105vh) translateX(-10px); }
+    }
+
+    /* Силуэты елок на заднем плане */
+    .trees-bg {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 160px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.25;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 120' preserveAspectRatio='none'%3E%3Cpath fill='%2303120a' d='M0,120 L0,90 L25,50 L15,50 L40,15 L65,50 L55,50 L80,90 L105,60 L95,60 L120,25 L145,60 L135,60 L165,95 L190,55 L180,55 L205,10 L230,55 L220,55 L250,95 L275,60 L265,60 L290,30 L315,60 L305,60 L335,95 L360,50 L350,50 L375,18 L400,55 L400,120 Z'/%3E%3C/svg%3E");
+      background-size: cover;
+      background-position: bottom center;
+    }
+
+    /* Заголовок */
+    header {
+      text-align: center;
+      z-index: 2;
+      max-width: 340px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--accent-gold);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      line-height: 1.4;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* Центральная сцена с шаром */
+    .stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      width: 100%;
+      z-index: 3;
+    }
+
+    /* Интерактивная обертка шара (точка вращения сверху — имитация подвеса) */
+    .ornament-wrapper {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transform-origin: 50% 0%;
+      transition: transform 0.2s ease;
+    }
+
+    .ornament-wrapper:active:not(.shaking) {
+      transform: scale(0.96);
+    }
+
+    /* Нить и крепление */
+    .string {
+      width: 2px;
+      height: 32px;
+      background: linear-gradient(to bottom, rgba(255, 215, 0, 0.2), var(--accent-gold));
+    }
+
+    .ring {
+      width: 18px;
+      height: 14px;
+      border: 3px solid var(--accent-gold);
+      border-radius: 50%;
+      margin-bottom: -4px;
+    }
+
+    .cap {
+      width: 44px;
+      height: 22px;
+      background: linear-gradient(90deg, #b8860b 0%, #ffd700 45%, #fff3b0 55%, #b8860b 100%);
+      border-radius: 6px 6px 2px 2px;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+      z-index: 2;
+      position: relative;
+    }
+
+    /* Сам елочный шар */
+    .ball {
+      width: 210px;
+      height: 210px;
+      margin-top: -5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #ff7b82 0%, var(--ball-main) 32%, var(--ball-dark) 85%, #3d0206 100%);
+      box-shadow:
+        0 20px 45px rgba(0, 0, 0, 0.55),
+        0 0 35px rgba(217, 30, 42, 0.35),
+        inset -12px -16px 30px rgba(0, 0, 0, 0.45),
+        inset 6px 6px 18px rgba(255, 255, 255, 0.25);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Стеклянный блик */
+    .ball::before {
+      content: "";
+      position: absolute;
+      top: 26px;
+      left: 34px;
+      width: 54px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 75%);
+      transform: rotate(-35deg);
+      pointer-events: none;
+    }
+
+    /* Золотой новогодний узор на шаре */
+    .ball-pattern {
+      width: 100%;
+      height: 100%;
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    /* Внутреннее волшебное свечение при встряхивании */
+    .magic-glow {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 230, 120, 0.85) 0%, rgba(255, 215, 0, 0) 70%);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+    }
+
+    .ornament-wrapper.shaking .magic-glow {
+      opacity: 1;
+    }
+
+    /* Анимация встряхивания шара */
+    .ornament-wrapper.shaking {
+      animation: shakeBall 1.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+      pointer-events: none;
+    }
+
+    @keyframes shakeBall {
+      0%   { transform: rotate(0deg) scale(1); }
+      10%  { transform: rotate(-16deg) scale(1.04); }
+      22%  { transform: rotate(15deg) scale(1.06); }
+      34%  { transform: rotate(-14deg) scale(1.06); }
+      46%  { transform: rotate(12deg) scale(1.05); }
+      58%  { transform: rotate(-9deg) scale(1.04); }
+      70%  { transform: rotate(7deg) scale(1.02); }
+      82%  { transform: rotate(-4deg) scale(1.01); }
+      92%  { transform: rotate(2deg) scale(1); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+
+    /* Подсказка под шаром */
+    .tap-hint {
+      margin-top: 18px;
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.78);
+      letter-spacing: 0.2px;
+      animation: pulseHint 2s infinite ease-in-out;
+      transition: opacity 0.25s ease;
+    }
+
+    .tap-hint.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @keyframes pulseHint {
+      0%, 100% { opacity: 0.55; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-3px); }
+    }
+
+    /* Модальная карточка с предсказанием */
+    .prediction-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 15, 10, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 20;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.32s ease, visibility 0.32s ease;
+    }
+
+    .prediction-overlay.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .prediction-card {
+      background: var(--card-bg);
+      color: var(--card-text);
+      width: 100%;
+      max-width: 360px;
+      border-radius: 24px;
+      padding: 28px 24px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--accent-gold);
+      transform: scale(0.86) translateY(16px);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+    }
+
+    .prediction-overlay.visible .prediction-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .card-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff6d1, #ffe07d);
+      font-size: 26px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(212, 175, 55, 0.35);
+    }
+
+    .card-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: #b58918;
+      margin-bottom: 10px;
+    }
+
+    .prediction-text {
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--card-text);
+      margin-bottom: 24px;
+    }
+
+    /* Кнопки действий */
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 20px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(245, 166, 35, 0.38);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+      filter: brightness(0.95);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      border: 1.5px solid rgba(28, 40, 34, 0.16);
+      border-radius: 14px;
+      padding: 12px 20px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      background: transparent;
+      color: #46574e;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:active {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    /* Нижний блок */
+    footer {
+      z-index: 2;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.55);
+      text-align: center;
+    }
+
+    /* Адаптация под небольшие экраны (iPhone SE и компактные Android) */
+    @media (max-height: 640px) {
+      .ball {
+        width: 175px;
+        height: 175px;
+      }
+      .string {
+        height: 18px;
+      }
+      h1 {
+        font-size: 21px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Световая гирлянда -->
+  <div class="garland-container" aria-hidden="true">
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+    <div class="bulb"></div>
+  </div>
+
+  <!-- Контейнер для падающего снега -->
+  <div class="snow-container" id="snowContainer" aria-hidden="true"></div>
+
+  <!-- Силуэты новогодних елей -->
+  <div class="trees-bg" aria-hidden="true"></div>
+
+  <!-- Шапка -->
+  <header>
+    <h1>Шар предсказаний</h1>
+    <p class="subtitle" id="greetingSubtitle">Нажмите на волшебный шар, чтобы узнать, что приготовил Новый год</p>
+  </header>
+
+  <!-- Сцена с елочным шаром -->
+  <main class="stage">
+    <div class="ornament-wrapper" id="ornament" role="button" tabindex="0" aria-label="Встряхнуть новогодний шар">
+      <div class="string"></div>
+      <div class="ring"></div>
+      <div class="cap"></div>
+      <div class="ball">
+        <!-- SVG-узор на шаре (золотые снежинки и поясок) -->
+        <svg class="ball-pattern" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fff0a8"/>
+              <stop offset="50%" stop-color="#ffd700"/>
+              <stop offset="100%" stop-color="#b8860b"/>
+            </linearGradient>
+          </defs>
+          <!-- Декоративные дуги -->
+          <path d="M -10 75 Q 100 100 210 75" fill="none" stroke="url(#goldGrad)" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.75"/>
+          <path d="M -10 128 Q 100 153 210 128" fill="none" stroke="url(#goldGrad)" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.75"/>
+          <!-- Центральная снежинка -->
+          <g transform="translate(100, 104)" stroke="url(#goldGrad)" stroke-width="3" stroke-linecap="round">
+            <line x1="0" y1="-26" x2="0" y2="26"/>
+            <line x1="-22.5" y1="-13" x2="22.5" y2="13"/>
+            <line x1="-22.5" y1="13" x2="22.5" y2="-13"/>
+            <circle cx="0" cy="0" r="5" fill="#ffd700"/>
+            <!-- Лучики снежинки -->
+            <path d="M -6 -18 L 0 -13 L 6 -18" fill="none" stroke-width="2"/>
+            <path d="M -6 18 L 0 13 L 6 18" fill="none" stroke-width="2"/>
+            <path d="M 12 -13 L 12 -6 L 19 -4" fill="none" stroke-width="2"/>
+            <path d="M -12 13 L -12 6 L -19 4" fill="none" stroke-width="2"/>
+            <path d="M -19 -4 L -12 -6 L -12 -13" fill="none" stroke-width="2"/>
+            <path d="M 19 4 L 12 6 L 12 13" fill="none" stroke-width="2"/>
+          </g>
+          <!-- Маленькие звездочки -->
+          <circle cx="52" cy="100" r="2.5" fill="#ffe885"/>
+          <circle cx="148" cy="100" r="2.5" fill="#ffe885"/>
+          <circle cx="75" cy="58" r="2" fill="#ffe885"/>
+          <circle cx="128" cy="150" r="2" fill="#ffe885"/>
+        </svg>
+        <div class="magic-glow"></div>
+      </div>
+    </div>
+
+    <div class="tap-hint" id="tapHint">✨ Коснитесь шара, чтобы встряхнуть ✨</div>
+  </main>
+
+  <footer>С наступающим Новым годом!</footer>
+
+  <!-- Всплывающее окно с предсказанием -->
+  <div class="prediction-overlay" id="predictionOverlay" role="dialog" aria-modal="true">
+    <div class="prediction-card">
+      <div class="card-badge">🎄</div>
+      <div class="card-label">Ваше предсказание</div>
+      <p class="prediction-text" id="predictionText"></p>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="againBtn">Ещё предсказание</button>
+        <button type="button" class="btn-secondary" id="closeBtn">Вернуться к шару</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Состояние приложения
+      const state = {
+        userName: "Друг",
+        isShaking: false,
+        lastPredictionIndex: -1
+      };
+
+      // Массив из 28 добрых, позитивных и шутливых новогодних предсказаний.
+      // Плейсхолдер {name} автоматически заменяется на имя пользователя из VK.
+      const PREDICTIONS = [
+        "{name}, в новом году вас ждёт неожиданный, но очень приятный подарок!",
+        "{name}, этот год принесёт столько поводов для смеха, что скучать будет просто некогда.",
+        "{name}, вы наконец найдёте время для любимого дела, которое давно откладывали.",
+        "{name}, ваши финансы в новом году пойдут в гору быстрее, чем очередь за мандаринами 31 декабря!",
+        "{name}, впереди встреча, которая вдохновит вас на смелую и классную идею.",
+        "{name}, в этом году сбудется желание, загаданное вами почти случайно.",
+        "{name}, вас ждёт путешествие, из которого вы привезёте сотню тёплых воспоминаний.",
+        "{name}, даже понедельники в наступающем году будут начинаться с хороших новостей!",
+        "{name}, ваша энергия и оптимизм притянут к вам замечательных людей.",
+        "{name}, готовьте место для приятных сюрпризов — весна принесёт отличные перемены!",
+        "{name}, в новом году вы легко освоите навык, который раньше казался сложным.",
+        "{name}, удача будет на вашей стороне в самый нужный и решающий момент.",
+        "{name}, все мелкие заботы растают быстрее первой снежинки на тёплой ладони.",
+        "{name}, вас ждёт уютный год, полный тёплых вечеров, вкусного чая и душевных разговоров.",
+        "{name}, проект или задумка, над которой вы размышляете, выстрелит лучше всяких хлопушек!",
+        "{name}, в новом году ваш будильник будет звонить реже, а высыпаться вы будете лучше.",
+        "{name}, скоро вы получите сообщение, которое заставит вас улыбнуться до ушей.",
+        "{name}, этот год подарит вам идеальный баланс между яркими приключениями и спокойным отдыхом.",
+        "{name}, вы откроете для себя новое хобби, которое будет заряжать вас радостью весь год.",
+        "{name}, впереди покупка, о которой вы давно мечтали — и по самой выгодной цене!",
+        "{name}, в наступающем году ваши таланты заметят и оценят по достоинству.",
+        "{name}, каждый месяц нового года приготовил для вас минимум один маленький праздник.",
+        "{name}, случайное совпадение обернётся для вас большой удачей!",
+        "{name}, в новом году у вас всегда будет хватать зарядки — и на телефоне, и внутри себя.",
+        "{name}, старая мечта напомнит о себе и окажется гораздо ближе к осуществлению, чем вы думали.",
+        "{name}, вас ждёт серия маленьких побед, которая приведёт к большому успеху.",
+        "{name}, этот год научит вас радоваться мелочам и подарит крупный повод для гордости.",
+        "{name}, новогоднее волшебство задержится в вашей жизни на все двенадцать месяцев!"
+      ];
+
+      // Ссылки на DOM-элементы
+      const ornamentEl = document.getElementById("ornament");
+      const tapHintEl = document.getElementById("tapHint");
+      const greetingSubtitleEl = document.getElementById("greetingSubtitle");
+      const overlayEl = document.getElementById("predictionOverlay");
+      const predictionTextEl = document.getElementById("predictionText");
+      const againBtnEl = document.getElementById("againBtn");
+      const closeBtnEl = document.getElementById("closeBtn");
+      const snowContainerEl = document.getElementById("snowContainer");
+
+      /**
+       * Генерация декоративных снежинок на фоне
+       */
+      function createSnowflakes() {
+        const count = 32;
+        const fragment = document.createDocumentFragment();
+
+        for (let i = 0; i < count; i++) {
+          const flake = document.createElement("div");
+          flake.className = "snowflake";
+          const size = (Math.random() * 4 + 2).toFixed(1);
+          flake.style.width = size + "px";
+          flake.style.height = size + "px";
+          flake.style.left = (Math.random() * 100).toFixed(1) + "%";
+          flake.style.opacity = (Math.random() * 0.6 + 0.25).toFixed(2);
+          flake.style.animationDuration = (Math.random() * 7 + 6).toFixed(1) + "s";
+          flake.style.animationDelay = (Math.random() * -12).toFixed(1) + "s";
+          fragment.appendChild(flake);
+        }
+
+        snowContainerEl.appendChild(fragment);
+      }
+
+      /**
+       * Применение темы оформления из конфигурации клиента VK
+       */
+      function applyVKTheme(configData) {
+        if (!configData) return;
+        const scheme = configData.scheme || configData.appearance || "";
+        const isLight = scheme === "bright_light" || scheme === "vkcom_light" || scheme === "light";
+
+        document.body.classList.toggle("theme-light", isLight);
+      }
+
+      /**
+       * Легкий тактильный отклик на мобильных устройствах через VK Bridge
+       */
+      function triggerHaptic(type) {
+        if (window.vkBridge && typeof window.vkBridge.send === "function") {
+          window.vkBridge
+            .send("VKWebAppTapticNotificationOccurred", { type: type || "success" })
+            .catch(function () {
+              // Игнорируем ошибку, если устройство или браузер не поддерживает Taptic Engine
+            });
+        }
+      }
+
+      /**
+       * Инициализация VK Bridge, подписка на тему и получение имени пользователя
+       */
+      async function initVKBridge() {
+        if (!window.vkBridge) {
+          return;
+        }
+
+        const bridge = window.vkBridge;
+
+        // Слушаем изменения темы в клиенте VK в реальном времени
+        bridge.subscribe(function (event) {
+          if (!event.detail) return;
+          if (event.detail.type === "VKWebAppUpdateConfig") {
+            applyVKTheme(event.detail.data);
+          }
+        });
+
+        // 1. Обязательная инициализация мини-приложения
+        try {
+          await bridge.send("VKWebAppInit");
+        } catch (err) {
+          console.warn("VKWebAppInit недоступен (запуск вне окружения VK):", err);
+          return;
+        }
+
+        // 2. Получение текущей темы оформления
+        try {
+          const config = await bridge.send("VKWebAppGetConfig");
+          applyVKTheme(config);
+        } catch (err) {
+          console.warn("Не удалось получить конфигурацию темы VK:", err);
+        }
+
+        // 3. Получение имени пользователя для персонализации предсказаний
+        try {
+          const userInfo = await bridge.send("VKWebAppGetUserInfo");
+          if (userInfo && userInfo.first_name) {
+            state.userName = userInfo.first_name.trim();
+            greetingSubtitleEl.textContent =
+              state.userName + ", нажмите на волшебный шар, чтобы узнать своё предсказание!";
+          }
+        } catch (err) {
+          console.warn("Не удалось получить данные профиля VK, используется имя по умолчанию:", err);
+        }
+      }
+
+      /**
+       * Выбор случайного предсказания без повторения предыдущего подряд
+       */
+      function getRandomPrediction() {
+        let index;
+        do {
+          index = Math.floor(Math.random() * PREDICTIONS.length);
+        } while (index === state.lastPredictionIndex && PREDICTIONS.length > 1);
+
+        state.lastPredictionIndex = index;
+        return PREDICTIONS[index].replace("{name}", state.userName);
+      }
+
+      /**
+       * Запуск анимации встряхивания шара и показ результата
+       */
+      function shakeOrnament() {
+        if (state.isShaking) return;
+        state.isShaking = true;
+
+        // Скрываем окно предсказания, если оно было открыто
+        overlayEl.classList.remove("visible");
+        tapHintEl.classList.add("hidden");
+
+        // Перезапуск CSS-анимации
+        ornamentEl.classList.remove("shaking");
+        void ornamentEl.offsetWidth;
+        ornamentEl.classList.add("shaking");
+
+        // Вибрация при начале встряхивания (если поддерживается)
+        if (window.vkBridge) {
+          window.vkBridge
+            .send("VKWebAppTapticImpactOccurred", { style: "medium" })
+            .catch(function () {});
+        }
+
+        // Через 1.35 секунды (длительность встряхивания) показываем предсказание
+        setTimeout(function () {
+          ornamentEl.classList.remove("shaking");
+          predictionTextEl.textContent = getRandomPrediction();
+          overlayEl.classList.add("visible");
+          triggerHaptic("success");
+          state.isShaking = false;
+        }, 1350);
+      }
+
+      /**
+       * Закрытие карточки предсказания
+       */
+      function closePredictionModal() {
+        overlayEl.classList.remove("visible");
+        tapHintEl.classList.remove("hidden");
+      }
+
+      // Привязка обработчиков событий
+      ornamentEl.addEventListener("click", shakeOrnament);
+      ornamentEl.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          shakeOrnament();
+        }
+      });
+
+      againBtnEl.addEventListener("click", function () {
+        overlayEl.classList.remove("visible");
+        // Небольшая задержка, чтобы карточка плавно скрылась перед новым встряхиванием
+        setTimeout(shakeOrnament, 220);
+      });
+
+      closeBtnEl.addEventListener("click", closePredictionModal);
+
+      overlayEl.addEventListener("click", function (event) {
+        if (event.target === overlayEl) {
+          closePredictionModal();
+        }
+      });
+
+      // Запуск приложения
+      createSnowflakes();
+      initVKBridge();
+    })();
+  </script>
+</body>
+</html>
